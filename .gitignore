@@ -24,3 +24,5 @@ __pycache__/
 logs/
 .ruff_cache/
 models/
+
+run_conda.md
