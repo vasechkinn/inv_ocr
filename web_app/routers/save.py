@@ -1,3 +1,7 @@
+import logging
+import math
+import re
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -57,32 +61,35 @@ async def get_my_invoices(
 
 
 @router.post("/invoice")
-async def save_inv(
+def save_inv(
     data: InvoiceUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    amount = "".join((data.summa or "").split()).replace(",", ".")
+    summ_float = None
+    if amount:
+        if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", amount):
+            summ_float = float(amount)
+        if summ_float is None or not math.isfinite(summ_float):
+            raise HTTPException(
+                status_code=422, detail="Введите неотрицательную сумму"
+            )
+
     try:
         supplier_data = SupplierCreate(
             inn_sup=data.provider_inn,
             num_acc=data.provider_account,
-            name_sup=data.provider_name,
+            name_sup=data.provider_name or None,
         )
         sup = get_or_create_sup(db, supplier_data)
 
         buyer_data = BuyerCreate(
             inn_b=data.buyer_inn,
-            buyer_company=data.buyer_name,
-            fio=data.buyer_fio,
+            buyer_company=data.buyer_name or None,
+            fio=data.buyer_fio or None,
         )
         buyer = get_or_create_buyer(db, buyer_data)
-
-        summ_float = None
-        if data.summa:
-            try:
-                summ_float = float(data.summa.replace(",", "."))
-            except ValueError:
-                pass
 
         invoice_create = InvoiceCreate(
             date=data.date,
@@ -93,21 +100,17 @@ async def save_inv(
             supplier_id=sup.id,
         )
         invoice = create_invoice(db, invoice_create, current_user.id)
-        db.refresh(invoice)
-
         response = InvoiceResponse.model_validate(invoice)
-        return {
+        result = {
             "success": True,
             "message": "Счёт сохранён",
             "invoice": response.model_dump(),
             "copy_text": response.model_dump_json(ensure_ascii=False, indent=2),
         }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        import logging
-
+        db.commit()
+        return result
+    except Exception:
+        db.rollback()
         logging.exception("Ошибка сохранения счёта")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

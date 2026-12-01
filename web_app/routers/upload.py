@@ -1,8 +1,11 @@
+import asyncio
+
 from fastapi import (
     APIRouter,
     UploadFile,
     File,
     HTTPException,
+    Request,
     status,
 )
 from ocr_services.utils import (
@@ -19,24 +22,27 @@ ocr = InvoiceDataExtractor()
 
 MAX_PAGES = 3
 
-if warm_ocr.ocr_model is None:
-    warm_ocr.init_ocr()
-
-
 @router.post("/", response_model=UploadFileResponse)
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
 ):
     content = await file.read()
 
     if not content:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="no file")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Файл пустой")
 
+    return await asyncio.get_running_loop().run_in_executor(
+        request.app.state.ocr_executor, process_document, content, file.filename
+    )
+
+
+def process_document(content: bytes, filename: str | None) -> UploadFileResponse:
     path = None
     full_text = ""
     try:
         try:
-            path = convert_img(content, file.filename, max_pages=MAX_PAGES)
+            path = convert_img(content, filename or "", max_pages=MAX_PAGES)
         except FileConversionError as e:
             raise HTTPException(status_code=400, detail=str(e))
 
@@ -49,7 +55,7 @@ async def upload_file(
 
         if not full_text.strip():
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="no text"
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Текст не распознан"
             )
 
         extracted = ocr.extract_all(full_text)
