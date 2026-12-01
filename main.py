@@ -1,5 +1,7 @@
 import html
 import json
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -16,8 +18,10 @@ Base.metadata.create_all(bind=engine)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_ocr()
-    yield
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        app.state.ocr_executor = executor
+        await asyncio.get_running_loop().run_in_executor(executor, init_ocr)
+        yield
 
 
 def sanitize_value(value):
