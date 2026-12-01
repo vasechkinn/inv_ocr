@@ -3,7 +3,7 @@ from io import BytesIO
 from pdf2image.exceptions import PDFPageCountError, PDFSyntaxError
 from PIL import Image
 from ocr_services.utils import (
-    converted_pdf,
+    render_first_pdf_page,
     save_pil_file,
     save_byte_files,
     get_pdf_page_count,
@@ -31,14 +31,14 @@ def convert_img(file: bytes, filename: str, max_pages: int = 3):
                 )
 
             try:
-                img = converted_pdf(file)
+                img = render_first_pdf_page(file)
             except (PDFPageCountError, PDFSyntaxError) as e:
                 raise FileConversionError(f"ошибка чтения: {str(e)}")
 
             if not img:
                 raise FileConversionError("PDF не содержит страниц")
 
-            path = save_pil_file(img[0], suffix=".png")
+            path = save_pil_file(img, suffix=".png")
         else:
             suff = os.path.splitext(name)[1].lower()
             forms = (".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".webp")

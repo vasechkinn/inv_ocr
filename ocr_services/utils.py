@@ -55,5 +55,6 @@ def get_pdf_page_count(pdf_file: bytes) -> int:
     return page_count
 
 
-def converted_pdf(pdf_file: bytes, dpi: int = 200):
-    return convert_from_bytes(pdf_file, dpi=dpi)
+def render_first_pdf_page(pdf_file: bytes, dpi: int = 200) -> Image.Image | None:
+    pages = convert_from_bytes(pdf_file, dpi=dpi, first_page=1, last_page=1)
+    return pages[0] if pages else None
