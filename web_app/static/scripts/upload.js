@@ -1,9 +1,13 @@
+let queueController = null;
+
 const fileInput = document.getElementById("file_input");
 const uploadBtn = document.getElementById("button_upload");
 const fileNameSpan = document.getElementById("file_name");
 const previewImg = document.getElementById("preview_image");
 const pdfPreview = document.getElementById("pdf_preview");
 const previewPlaceholder = document.getElementById("preview_placeholder");
+const documentForm = document.getElementById("container_form");
+const uploadError = document.getElementById("upload_error");
 const queueProgress = document.getElementById("queue_progress");
 const carouselControls = document.getElementById("carousel_controls");
 const prevBtn = document.getElementById("prev_btn");
@@ -20,52 +24,6 @@ const ALLOWED_FORMATS = [
   "application/pdf",
 ];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-function showError(message, detail) {
-  const errorContainer = document.getElementById("upload_error");
-  if (!errorContainer) {
-    alert((message || '') + (detail ? ': ' + detail : ''));
-    return;
-  }
-
-  const container = document.createElement('div');
-  container.className = 'alert alert-danger alert-dismissible fade show';
-  container.setAttribute('role', 'alert');
-
-  const strong = document.createElement('strong');
-  strong.textContent = message || 'Ошибка';
-  container.appendChild(strong);
-
-  if (detail) {
-    const br = document.createElement('br');
-    const small = document.createElement('small');
-    small.textContent = detail;
-    container.appendChild(br);
-    container.appendChild(small);
-  }
-
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'btn-close';
-  btn.setAttribute('data-bs-dismiss', 'alert');
-  btn.setAttribute('aria-label', 'Close');
-  container.appendChild(btn);
-
-  errorContainer.innerHTML = '';
-  errorContainer.appendChild(container);
-  errorContainer.style.display = 'block';
-
-  setTimeout(() => {
-    errorContainer.style.display = 'none';
-  }, 8000);
-}
-
-function hideError() {
-  const errorContainer = document.getElementById("upload_error");
-  if (errorContainer) {
-    errorContainer.style.display = "none";
-  }
-}
 
 function validateFile(file) {
   if (!ALLOWED_FORMATS.includes(file.type)) {
@@ -92,11 +50,10 @@ function showPreview(file) {
     currentPreviewUrl = null;
   }
 
-  if (!file) return;
-
   if (previewImg) previewImg.style.display = "none";
   if (pdfPreview) pdfPreview.style.display = "none";
   if (previewPlaceholder) previewPlaceholder.style.display = "none";
+  if (!file) return;
 
   if (file.type.startsWith("image/")) {
     currentPreviewUrl = URL.createObjectURL(file);
@@ -120,162 +77,127 @@ function showPreview(file) {
 
 if (fileInput && fileNameSpan) {
   fileInput.addEventListener("change", function () {
-    hideError();
     if (this.files && this.files.length > 1) {
       fileNameSpan.textContent = `Выбрано файлов: ${this.files.length}`;
     } else if (this.files && this.files.length === 1) {
       fileNameSpan.textContent = this.files[0].name;
-      showPreview(this.files[0]);
     } else {
       fileNameSpan.textContent = "Файл не выбран";
-      showPreview(null);
     }
   });
 }
 
-function updateCarouselButtons() {
-  if (!carouselControls || uploadQueue.length <= 1) {
-    if (carouselControls) carouselControls.classList.remove("active");
-    if (prevBtn) prevBtn.classList.add("carousel-btn-hidden");
-    if (nextBtn) nextBtn.classList.add("carousel-btn-hidden");
-    if (skipBtn) skipBtn.classList.add("carousel-btn-hidden");
-    return;
-  }
+function renderQueueItem() {
+  const item = uploadQueue[queueIndex];
+  const hasPrevious = queueIndex > 0;
+  const hasNext = queueIndex + 1 < uploadQueue.length;
+  carouselControls?.classList.toggle("active", uploadQueue.length > 1);
+  prevBtn?.classList.toggle("carousel-btn-hidden", !hasPrevious);
+  nextBtn?.classList.toggle("carousel-btn-hidden", !hasNext);
+  skipBtn?.classList.toggle("carousel-btn-hidden", !hasNext);
 
-  if (carouselControls) carouselControls.classList.add("active");
+  if (editorContainer) editorContainer.style.display = item ? "block" : "none";
+  if (documentForm) documentForm.style.display = item?.fields ? "" : "none";
+  if (item?.fields) fillForm(item.fields);
 
-  if (prevBtn) {
-    if (queueIndex > 0) {
-      prevBtn.classList.remove("carousel-btn-hidden");
-    } else {
-      prevBtn.classList.add("carousel-btn-hidden");
-    }
-  }
-
-  if (nextBtn) {
-    if (queueIndex < uploadQueue.length - 1) {
-      nextBtn.classList.remove("carousel-btn-hidden");
-    } else {
-      nextBtn.classList.add("carousel-btn-hidden");
-    }
-  }
-
-  if (skipBtn) {
-    if (queueIndex < uploadQueue.length - 1) {
-      skipBtn.classList.remove("carousel-btn-hidden");
-    } else {
-      skipBtn.classList.add("carousel-btn-hidden");
-    }
-    skipBtn.disabled = false;
-    skipBtn.classList.remove("btn-secondary");
-    skipBtn.classList.add("btn-outline-warning");
-    skipBtn.title = "";
+  const position = uploadQueue.length > 1
+    ? `Документ ${queueIndex + 1} из ${uploadQueue.length}`
+    : "";
+  const waiting = item && !item.fields && !item.error
+    ? "Ожидает результата распознавания…"
+    : "";
+  if (queueProgress) queueProgress.textContent = [position, waiting].filter(Boolean).join(" · ");
+  if (uploadError) {
+    uploadError.textContent = item?.error || "";
+    uploadError.hidden = !item?.error;
   }
 }
 
-function updateQueueProgress() {
-  if (!queueProgress) return;
-  if (uploadQueue.length > 1) {
-    queueProgress.textContent = `Документ ${queueIndex + 1} из ${uploadQueue.length}`;
-  } else {
-    queueProgress.textContent = "";
-  }
+function moveInQueue(offset) {
+  const nextIndex = queueIndex + offset;
+  if (nextIndex < 0 || nextIndex >= uploadQueue.length) return;
+
+  const item = uploadQueue[queueIndex];
+  if (item.fields) item.fields = collectFormReqs();
+
+  queueIndex = nextIndex;
+  showPreview(uploadQueue[queueIndex].file);
+  renderQueueItem();
 }
 
-async function processQueueItem() {
-  const file = uploadQueue[queueIndex];
-  if (!file) return;
+function clearUploadQueue() {
+  queueController?.abort();
+  queueController = null;
+  uploadQueue = [];
+  queueIndex = 0;
+  showPreview(null);
+  fillForm({});
+  renderQueueItem();
+}
 
-  hideError();
-  showPreview(file);
-  updateQueueProgress();
-  updateCarouselButtons();
-  fillForm({}, {});
+async function recognizeDocument(file, signal) {
+  const validation = validateFile(file);
+  if (!validation.valid) {
+    throw new Error(`${validation.message}. ${validation.detail}`);
+  }
 
   const formData = new FormData();
   formData.append("file", file);
-
-  const btnText = uploadBtn.innerHTML;
-  uploadBtn.disabled = true;
-  uploadBtn.innerHTML =
-    '<span class="spinner-border spinner-border-sm me-1"></span> Обработка...';
-
-  try {
-    const response = await fetch("/upload/", {
-      method: "POST",
-      body: formData,
-    });
-    if (!response.ok) {
-      let message = "Ошибка распознавания";
-      try {
-        const err = await response.json();
-        message = err.detail || message;
-      } catch (e) {
-        message = response.statusText || message;
-      }
-      showError(message);
-      throw new Error(message);
+  const response = await fetch("/upload/", { method: "POST", body: formData, signal });
+  if (!response.ok) {
+    if (response.status < 500) {
+      const error = await response.json().catch(() => null);
+      if (typeof error?.detail === "string") throw new Error(error.detail);
     }
+    throw new Error("Не удалось распознать документ.");
+  }
 
-    const data = await response.json();
-    fillForm(data.payment_details, data.full_text);
+  const { payment_details: details, full_text: result } = await response.json();
+  return {
+    date: details.date,
+    summa: details.total_sum,
+    nds_percent: details.nds_percent,
+    nds_sum: details.nds_sum,
+    provider_name: details.provider_name,
+    provider_inn: details.provider_inn,
+    provider_account: details.provider_account,
+    buyer_name: details.buyer_name,
+    buyer_inn: details.buyer_inn,
+    buyer_fio: result?.buyer_fio,
+  };
+}
 
-    if (editorContainer) {
-      editorContainer.style.display = "block";
-      editorContainer.scrollIntoView({ behavior: "smooth" });
+async function processUploadQueue(items, signal) {
+  for (const item of items) {
+    try {
+      item.fields = await recognizeDocument(item.file, signal);
+    } catch (error) {
+      item.error = error.message || "Не удалось распознать документ.";
     }
-  } catch (err) {
-  } finally {
-    uploadBtn.disabled = false;
-    uploadBtn.innerHTML = btnText;
+    if (signal.aborted) return;
+
+    if (uploadQueue[queueIndex] === item) renderQueueItem();
   }
 }
 
-if (prevBtn) {
-  prevBtn.addEventListener("click", async () => {
-    if (queueIndex > 0) {
-      queueIndex--;
-      await processQueueItem();
-    }
-  });
-}
-
-if (nextBtn) {
-  nextBtn.addEventListener("click", async () => {
-    if (queueIndex < uploadQueue.length - 1) {
-      queueIndex++;
-      await processQueueItem();
-    }
-  });
-}
-
-if (skipBtn) {
-  skipBtn.addEventListener("click", async () => {
-    if (queueIndex < uploadQueue.length - 1) {
-      fillForm({}, {});
-      if (fileInput) fileInput.value = "";
-      queueIndex++;
-      await processQueueItem();
-    }
-  });
-}
+prevBtn?.addEventListener("click", () => moveInQueue(-1));
+nextBtn?.addEventListener("click", () => moveInQueue(1));
+skipBtn?.addEventListener("click", () => moveInQueue(1));
 
 if (uploadBtn && fileInput) {
-  uploadBtn.addEventListener("click", async () => {
+  uploadBtn.addEventListener("click", () => {
     if (!fileInput.files.length) {
       alert("Для обработки необходимо загрузить изображение или PDF");
       return;
     }
 
-    const file = fileInput.files[0];
-    const validation = validateFile(file);
-    if (!validation.valid) {
-      showError(validation.message, validation.detail);
-      return;
-    }
-
-    uploadQueue = Array.from(fileInput.files);
+    queueController?.abort();
+    queueController = new AbortController();
+    uploadQueue = Array.from(fileInput.files, (file) => ({ file }));
     queueIndex = 0;
-    await processQueueItem();
+    showPreview(uploadQueue[0].file);
+    renderQueueItem();
+    editorContainer?.scrollIntoView({ behavior: "smooth" });
+    void processUploadQueue(uploadQueue, queueController.signal);
   });
 }

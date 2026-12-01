@@ -14,15 +14,19 @@ const copyModalEl = document.getElementById("copyModal");
 const copyTextarea = document.getElementById("copyText");
 const copyBtn = document.getElementById("copyBtn");
 const clearBtn = document.getElementById("clearBtn");
+let isSavingInvoice = false;
 
 if (dateField) {
   let now = new Date().toISOString().split("T")[0];
   dateField.setAttribute("max", now);
 }
 
-function fillForm(pd, fullText) {
+function fillForm(pd) {
   if (dateField) dateField.value = pd.date || "";
-  if (summaField) summaField.value = pd.total_sum || "";
+  if (summaField) {
+    summaField.value = pd.summa ?? "";
+    validateAmountInput();
+  }
   if (ndsPercentField) ndsPercentField.value = pd.nds_percent ?? "";
   if (ndsSumField) ndsSumField.value = pd.nds_sum ?? "";
   if (providerNameField) providerNameField.value = pd.provider_name || "";
@@ -31,7 +35,7 @@ function fillForm(pd, fullText) {
     providerAccountField.value = pd.provider_account || "";
   if (buyerNameField) buyerNameField.value = pd.buyer_name || "";
   if (buyerInnField) buyerInnField.value = pd.buyer_inn || "";
-  if (buyerFioField) buyerFioField.value = fullText?.buyer_fio || "";
+  if (buyerFioField) buyerFioField.value = pd.buyer_fio || "";
 }
 
 function collectFormReqs() {
@@ -61,6 +65,7 @@ if (editForm && saveBtn) {
 
   editForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isSavingInvoice) return;
 
     const token = getAuthToken();
     if (!token) {
@@ -131,7 +136,11 @@ if (editForm && saveBtn) {
       buyer_fio: buyerFioField ? buyerFioField.value : null,
     };
 
+    const submittedItem = uploadQueue[queueIndex];
+    if (!submittedItem?.fields) return;
+
     const btnText = saveBtn.innerHTML;
+    isSavingInvoice = true;
     saveBtn.disabled = true;
     saveBtn.innerHTML =
       '<span class="spinner-border spinner-border-sm me-1"></span> Сохраняем...';
@@ -159,29 +168,11 @@ if (editForm && saveBtn) {
         }
         throw new Error(err.detail || "Ошибка сохранения");
       }
-      const res = await response.json();
-
-      const userText = `Дата: ${formData.date || "—"}
-        Сумма: ${formData.summa || "—"} руб.
-        НДС (%): ${formData.nds_percent || "—"}
-        Сумма НДС: ${formData.nds_sum || "—"} руб.
-
-        Поставщик:
-        - Название: ${formData.provider_name || "—"}
-        - ИНН: ${formData.provider_inn || "—"}
-        - Расчётный счёт: ${formData.provider_account || "—"}
-
-        Покупатель:
-        - Название: ${formData.buyer_name || "—"}
-        - ИНН: ${formData.buyer_inn || "—"}
-        - ФИО: ${formData.buyer_fio || "—"}`;
       if (copyTextarea) {
-        copyTextarea.value = userText;
+        copyTextarea.value = reqsToText(formData);
       }
 
-      updateCarouselButtons();
-
-      if (queueIndex >= uploadQueue.length - 1) {
+      if (uploadQueue[queueIndex] === submittedItem && queueIndex === uploadQueue.length - 1) {
         if (copyModalEl && window.bootstrap) {
           const modalWin = new bootstrap.Modal(copyModalEl);
 
@@ -197,17 +188,21 @@ if (editForm && saveBtn) {
         } else if (copyModalEl) {
           copyModalEl.style.display = "block";
         }
-        uploadQueue = [];
-        queueIndex = 0;
-        updateQueueProgress();
       }
     } catch (err) {
       alert("Ошибка при сохранении: " + err.message);
     } finally {
-      saveBtn.disabled = false;
+      isSavingInvoice = false;
       saveBtn.innerHTML = btnText;
+      updateAuthUI();
     }
   });
+}
+
+function validateAmountInput() {
+  const value = summaField.value.replace(/\s/g, "").replace(",", ".");
+  const valid = value === "" || (/^[0-9]+(?:\.[0-9]+)?$/.test(value) && Number.isFinite(Number(value)));
+  summaField.setCustomValidity(valid ? "" : "Введите неотрицательную сумму");
 }
 
 if (summaField) {
@@ -218,15 +213,7 @@ if (summaField) {
     }
   });
 
-  summaField.addEventListener("input", function () {
-    let val = this.value.replace(",", ".");
-    let num = parseFloat(val);
-    if (isNaN(num) || num < 0) {
-      this.setCustomValidity("Сумма не может быть отрицательной");
-    } else {
-      this.setCustomValidity("");
-    }
-  });
+  summaField.addEventListener("input", validateAmountInput);
 
   summaField.addEventListener("paste", function (e) {
     let pasted = (e.clipboardData || window.clipboardData).getData("text");
@@ -303,41 +290,8 @@ document
 
 if (clearBtn) {
   clearBtn.addEventListener("click", () => {
-    if (dateField) dateField.value = "";
-    if (summaField) summaField.value = "";
-    if (ndsPercentField) ndsPercentField.value = "";
-    if (ndsSumField) ndsSumField.value = "";
-    if (providerNameField) providerNameField.value = "";
-    if (providerInnField) providerInnField.value = "";
-    if (providerAccountField) providerAccountField.value = "";
-    if (buyerNameField) buyerNameField.value = "";
-    if (buyerInnField) buyerInnField.value = "";
-    if (buyerFioField) buyerFioField.value = "";
-
     if (fileInput) fileInput.value = "";
     if (fileNameSpan) fileNameSpan.textContent = "Файл не выбран";
-
-    if (currentPreviewUrl) {
-      URL.revokeObjectURL(currentPreviewUrl);
-      currentPreviewUrl = null;
-    }
-    if (previewImg) {
-      previewImg.src = "";
-      previewImg.style.display = "none";
-    }
-    if (pdfPreview) {
-      pdfPreview.src = "";
-      pdfPreview.style.display = "none";
-    }
-    if (previewPlaceholder) {
-      previewPlaceholder.textContent = "";
-      previewPlaceholder.style.display = "none";
-    }
-
-    uploadQueue = [];
-    queueIndex = 0;
-    if (queueProgress) queueProgress.textContent = "";
-
-    if (editorContainer) editorContainer.style.display = "none";
+    clearUploadQueue();
   });
 }
