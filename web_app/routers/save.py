@@ -19,6 +19,7 @@ from db import (
     create_invoice,
 )
 from schemas import (
+    DocumentType,
     InvoiceUpdate,
     InvoiceResponse,
     SupplierCreate,
@@ -36,17 +37,21 @@ async def get_my_invoices(
     current_user: User = Depends(get_current_user),
     page: int = Query(1, ge=1, description="Номер страницы"),
     limit: int = Query(10, ge=1, le=100, description="Количество записей на странице"),
+    document_type: DocumentType | None = None,
 ):
     offset = (page - 1) * limit
+    filters = [Invoice.user_id == current_user.id]
+    if document_type is not None:
+        filters.append(Invoice.document_type == document_type)
     invoices = db.scalars(
         select(Invoice)
-        .where(Invoice.user_id == current_user.id)
+        .where(*filters)
         .order_by(desc(Invoice.id))
         .offset(offset)
         .limit(limit)
     ).all()
 
-    total = db.scalar(select(func.count()).where(Invoice.user_id == current_user.id))
+    total = db.scalar(select(func.count()).select_from(Invoice).where(*filters))
 
     return {
         "success": True,
@@ -72,9 +77,7 @@ def save_inv(
         if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", amount):
             summ_float = float(amount)
         if summ_float is None or not math.isfinite(summ_float):
-            raise HTTPException(
-                status_code=422, detail="Введите неотрицательную сумму"
-            )
+            raise HTTPException(status_code=422, detail="Введите неотрицательную сумму")
 
     try:
         supplier_data = SupplierCreate(
@@ -92,6 +95,7 @@ def save_inv(
         buyer = get_or_create_buyer(db, buyer_data)
 
         invoice_create = InvoiceCreate(
+            document_type=data.document_type,
             date=data.date,
             summ=summ_float,
             nds_percent=data.nds_percent,
@@ -103,7 +107,7 @@ def save_inv(
         response = InvoiceResponse.model_validate(invoice)
         result = {
             "success": True,
-            "message": "Счёт сохранён",
+            "message": "Документ сохранён",
             "invoice": response.model_dump(),
             "copy_text": response.model_dump_json(ensure_ascii=False, indent=2),
         }
@@ -111,7 +115,7 @@ def save_inv(
         return result
     except Exception:
         db.rollback()
-        logging.exception("Ошибка сохранения счёта")
+        logging.exception("Ошибка сохранения документа")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Внутренняя ошибка сервера",

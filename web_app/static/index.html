@@ -32,17 +32,29 @@
             <div class="text_container">
                 <h1 class="prew_text">Извлечение текста с изображения</h1>
                 <h4 class="info_text">
-                    Загрузите счёт в формате изображения или PDF.
+                    Выберите тип документа и загрузите изображения или PDF.
                     Система распознает основные реквизиты: дату, сумму, НДС, ИНН и названия поставщика и покупателя,
                     номер
                     счёта поставщика
                 </h4>
                 <div class="upload-area">
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="upload_document_type">Тип документа</label>
+                        <select id="upload_document_type" class="form-select w-auto" aria-describedby="upload_type_notice" required>
+                            <option value="" selected disabled>Выберите тип</option>
+                            <option value="invoice">Счёт</option>
+                            <option value="tax_invoice">Счёт-фактура</option>
+                            <option value="upd">УПД</option>
+                        </select>
+                    </div>
                     <label for="file_input" class="custom-file-button">Выберите файл</label>
                     <input type="file" id="file_input" accept="image/*,application/pdf" multiple style="display: none;">
                     <span id="file_name" class="file-name-text">Файл не выбран</span>
                     <button class="btn btn-outline-secondary" type="button" id="button_upload">Начать обработку</button>
                 </div>
+                <p id="upload_type_notice" class="text-muted small mb-0" role="status" hidden>
+                    Распознавание счетов-фактур пока недоступно.
+                </p>
                 <img src="/static/img/rew.jpg">
             </div>
         </div>
@@ -53,8 +65,8 @@
             <div class="step-item">
                 <div class="step-number">1</div>
                 <div class="step-text">
-                    <h5>Загрузка счёта</h5>
-                    <p>Выберите файл изображения или PDF</p>
+                    <h5>Загрузка документов</h5>
+                    <p>Выберите один тип для всей пачки</p>
                 </div>
             </div>
 
@@ -293,9 +305,18 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="d-flex justify-content-end mb-2">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <label for="saved_document_type">Тип документа</label>
+                                <select id="saved_document_type" class="form-select form-select-sm w-auto">
+                                    <option value="" selected>Все</option>
+                                    <option value="invoice">Счёт</option>
+                                    <option value="tax_invoice">Счёт-фактура</option>
+                                    <option value="upd">УПД</option>
+                                </select>
+                            </div>
                             <button type="button" id="exportAllExcelBtn" class="btn btn-sm btn-outline-success">
-                                <i class="fas fa-file-excel me-1"></i> Экспортировать все в Excel
+                                <i class="fas fa-file-excel me-1"></i> Экспортировать в Excel
                             </button>
                         </div>
                         <div id="invoices_list" class="list-group"></div>
@@ -308,12 +329,12 @@
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="/static/scripts/app.js"></script>
-    <script src="/static/scripts/auth.js"></script>
-    <script src="/static/scripts/upload.js"></script>
-    <script src="/static/scripts/form.js"></script>
-    <script src="/static/scripts/invoices.js"></script>
-    <script src="/static/scripts/export.js"></script>
+    <script src="/static/scripts/app.js?v=2"></script>
+    <script src="/static/scripts/auth.js?v=2"></script>
+    <script src="/static/scripts/upload.js?v=2"></script>
+    <script src="/static/scripts/form.js?v=2"></script>
+    <script src="/static/scripts/invoices.js?v=2"></script>
+    <script src="/static/scripts/export.js?v=2"></script>
 </body>
 
 </html>

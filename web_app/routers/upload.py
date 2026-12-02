@@ -4,6 +4,7 @@ from fastapi import (
     APIRouter,
     UploadFile,
     File,
+    Form,
     HTTPException,
     Request,
     status,
@@ -13,31 +14,53 @@ from ocr_services.utils import (
 )
 from ocr_services.convert import convert_img, FileConversionError
 from regs import InvoiceDataExtractor
-from schemas import UploadFileResponse, PaymentDetails, FullOcrResult
+from regs_upd import UPDDataExtractor
+from schemas import DocumentType, UploadFileResponse, PaymentDetails, FullOcrResult
 from ocr_services import warm_ocr
 
 
 router = APIRouter(prefix="/upload", tags=["OCR"])
-ocr = InvoiceDataExtractor()
+EXTRACTORS = {
+    DocumentType.INVOICE: InvoiceDataExtractor(),
+    DocumentType.UPD: UPDDataExtractor(),
+}
 
 MAX_PAGES = 3
+
 
 @router.post("/", response_model=UploadFileResponse)
 async def upload_file(
     request: Request,
     file: UploadFile = File(...),
+    document_type: DocumentType = Form(...),
 ):
+    if document_type not in EXTRACTORS:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="Распознавание счетов-фактур пока недоступно",
+        )
+
     content = await file.read()
 
     if not content:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Файл пустой")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Файл пустой"
+        )
 
     return await asyncio.get_running_loop().run_in_executor(
-        request.app.state.ocr_executor, process_document, content, file.filename
+        request.app.state.ocr_executor,
+        process_document,
+        content,
+        file.filename,
+        document_type,
     )
 
 
-def process_document(content: bytes, filename: str | None) -> UploadFileResponse:
+def process_document(
+    content: bytes,
+    filename: str | None,
+    document_type: DocumentType = DocumentType.INVOICE,
+) -> UploadFileResponse:
     path = None
     full_text = ""
     try:
@@ -58,7 +81,7 @@ def process_document(content: bytes, filename: str | None) -> UploadFileResponse
                 status_code=status.HTTP_400_BAD_REQUEST, detail="Текст не распознан"
             )
 
-        extracted = ocr.extract_all(full_text)
+        extracted = EXTRACTORS[document_type].extract_all(full_text)
 
         payment_details = PaymentDetails(
             date=extracted.get("date"),
@@ -89,6 +112,7 @@ def process_document(content: bytes, filename: str | None) -> UploadFileResponse
         )
 
         return UploadFileResponse(
+            document_type=document_type,
             success=True,
             message="файл успешно обработан",
             payment_details=payment_details,

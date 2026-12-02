@@ -1,22 +1,27 @@
 @echo off
 
-if not exist ".env" (
-    if exist ".env.example" (
-        copy ".env.example" ".env"
-    ) else (
-        echo .env.example not found
-        exit /b 1
-    )
-)
+@REM  if not exist ".env" (
+@REM      if exist ".env.example" (
+@REM          copy ".env.example" ".env"
+@REM      ) else (
+@REM          echo .env.example not found
+@REM          exit /b 1
+@REM      )
+@REM  )
 
-powershell -Command "(Get-Content .env) -replace '^DB_TYPE=.*', 'DB_TYPE=sqlite' | Set-Content .env"
+@REM  powershell -Command "(Get-Content .env) -replace '^DB_TYPE=.*', 'DB_TYPE=sqlite' | Set-Content .env"
 
-echo DEBUG: debug version started, database selected: sqlite
+@REM  echo DEBUG: debug version started, database selected: sqlite
 
-if not exist ".venv" (
-    uv venv
-)
+@REM  if not exist ".venv" (
+@REM      uv venv
+@REM  )
 
-uv sync
+@REM  uv sync
 
-uv run fastapi dev
+@REM  uv run fastapi dev
+
+call "%USERPROFILE%\anaconda3\condabin\conda.bat" activate paddle_gpu
+if errorlevel 1 exit /b 1
+
+python -m uvicorn main:app --reload

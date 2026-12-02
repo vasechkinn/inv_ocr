@@ -113,7 +113,11 @@ if (editForm && saveBtn) {
       }
     }
 
+    const submittedItem = uploadQueue[queueIndex];
+    if (!submittedItem?.fields) return;
+
     const formData = {
+      document_type: submittedItem.documentType,
       date: dateField ? dateField.value : null,
       summa: summaField ? summaField.value : null,
       nds_percent: ndsPercentField
@@ -135,9 +139,6 @@ if (editForm && saveBtn) {
       buyer_inn: buyerInnField ? buyerInnField.value : null,
       buyer_fio: buyerFioField ? buyerFioField.value : null,
     };
-
-    const submittedItem = uploadQueue[queueIndex];
-    if (!submittedItem?.fields) return;
 
     const btnText = saveBtn.innerHTML;
     isSavingInvoice = true;

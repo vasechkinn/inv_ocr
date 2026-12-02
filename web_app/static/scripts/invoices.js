@@ -1,3 +1,15 @@
+const savedDocumentType = document.getElementById("saved_document_type");
+const savedTypeLabels = new Map(
+  Array.from(savedDocumentType.options, ({ value, label }) => [value, label]),
+);
+let historyRequest = null;
+
+function invoiceListUrl(page, limit, documentType) {
+  const params = new URLSearchParams({ page, limit });
+  if (documentType) params.set("document_type", documentType);
+  return `/save/my-invoices?${params}`;
+}
+
 async function loadMyDocs(page = 1) {
   const token = getAuthToken();
   if (!token) {
@@ -6,17 +18,25 @@ async function loadMyDocs(page = 1) {
   }
 
   myDocsPage = page;
+  historyRequest?.abort();
+  const controller = new AbortController();
+  historyRequest = controller;
+  const documentType = savedDocumentType.value;
   const listEl = document.getElementById("invoices_list");
   const paginationEl = document.getElementById("invoices_pagination");
+  loadedInvoices = [];
+  if (paginationEl) paginationEl.innerHTML = "";
 
   if (listEl)
     listEl.innerHTML =
       '<div class="text-center"><div class="spinner-border"></div></div>';
 
   try {
-    const res = await fetch(`/save/my-invoices?page=${page}&limit=10`, {
+    const res = await fetch(invoiceListUrl(page, 10, documentType), {
       headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
     });
+    if (controller.signal.aborted) return;
 
     if (!res.ok) {
       if (res.status === 401) {
@@ -28,23 +48,28 @@ async function loadMyDocs(page = 1) {
     }
 
     const data = await res.json();
-    renderInvoicesList(data);
+    if (controller.signal.aborted) return;
+    renderInvoicesList(data, documentType);
     renderPagination(data);
   } catch (err) {
-    if (listEl)
+    if (listEl && !controller.signal.aborted)
       listEl.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+  } finally {
+    if (historyRequest === controller) historyRequest = null;
   }
 }
 
-function renderInvoicesList(data) {
+function renderInvoicesList(data, documentType) {
   const listEl = document.getElementById("invoices_list");
   if (!listEl) return;
 
   loadedInvoices = data.invoices || [];
 
   if (!data.invoices || data.invoices.length === 0) {
-    listEl.innerHTML =
-      '<div class="alert alert-info">У вас пока нет сохранённых документов</div>';
+    const message = documentType
+      ? "Нет сохранённых документов этого типа"
+      : "У вас пока нет сохранённых документов";
+    listEl.innerHTML = `<div class="alert alert-info">${message}</div>`;
     return;
   }
 
@@ -54,6 +79,7 @@ function renderInvoicesList(data) {
     <div class="list-group-item">
       <div class="d-flex justify-content-between align-items-center">
         <div>
+          ${documentType ? "" : `<small class="d-block text-muted">${escapeHtml(savedTypeLabels.get(inv.document_type))}</small>`}
           <strong>Дата:</strong> ${escapeHtml(inv.date) || "—"} &nbsp;
           <strong>Сумма:</strong> ${inv.summ ? escapeHtml(inv.summ) + " ₽" : "—"} &nbsp;
           <strong>НДС:</strong> ${escapeHtml(inv.nds_percent) || "—"}%
@@ -105,6 +131,7 @@ function renderPagination(data) {
 if (btnMyDocsEl) {
   btnMyDocsEl.addEventListener("click", () => loadMyDocs(1));
 }
+savedDocumentType.addEventListener("change", () => loadMyDocs(1));
 
 function invoicesToRows(invoices) {
   const cell = (v) => (v === null || v === undefined ? "" : v);
@@ -141,7 +168,7 @@ function invoicesToRows(invoices) {
   return rows;
 }
 
-async function fetchAllInvoices() {
+async function fetchAllInvoices(documentType) {
   const token = getAuthToken();
   if (!token) {
     throw new Error("Необходимо авторизоваться");
@@ -149,7 +176,7 @@ async function fetchAllInvoices() {
   let page = 1;
   const all = [];
   while (true) {
-    const res = await fetch(`/save/my-invoices?page=${page}&limit=100`, {
+    const res = await fetch(invoiceListUrl(page, 100, documentType), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
@@ -182,15 +209,17 @@ document
     btn.innerHTML =
       '<span class="spinner-border spinner-border-sm me-1"></span> Экспорт...';
     try {
-      const invoices = await fetchAllInvoices();
+      const documentType = savedDocumentType.value;
+      const invoices = await fetchAllInvoices(documentType);
       if (!invoices.length) {
         alert("Нет документов для экспорта");
         return;
       }
       const ws = XLSX.utils.aoa_to_sheet(invoicesToRows(invoices));
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Счета");
-      XLSX.writeFile(wb, "scheta.xlsx");
+      const sheetName = documentType ? savedTypeLabels.get(documentType) : "Документы";
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, `${documentType || "documents"}.xlsx`);
     } catch (err) {
       alert("Ошибка экспорта: " + err.message);
     } finally {

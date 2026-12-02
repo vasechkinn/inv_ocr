@@ -2,6 +2,8 @@ let queueController = null;
 
 const fileInput = document.getElementById("file_input");
 const uploadBtn = document.getElementById("button_upload");
+const uploadType = document.getElementById("upload_document_type");
+const uploadTypeNotice = document.getElementById("upload_type_notice");
 const fileNameSpan = document.getElementById("file_name");
 const previewImg = document.getElementById("preview_image");
 const pdfPreview = document.getElementById("pdf_preview");
@@ -106,7 +108,9 @@ function renderQueueItem() {
   const waiting = item && !item.fields && !item.error
     ? "Ожидает результата распознавания…"
     : "";
-  if (queueProgress) queueProgress.textContent = [position, waiting].filter(Boolean).join(" · ");
+  if (queueProgress) {
+    queueProgress.textContent = [item?.documentLabel, position, waiting].filter(Boolean).join(" · ");
+  }
   if (uploadError) {
     uploadError.textContent = item?.error || "";
     uploadError.hidden = !item?.error;
@@ -135,7 +139,7 @@ function clearUploadQueue() {
   renderQueueItem();
 }
 
-async function recognizeDocument(file, signal) {
+async function recognizeDocument({ file, documentType }, signal) {
   const validation = validateFile(file);
   if (!validation.valid) {
     throw new Error(`${validation.message}. ${validation.detail}`);
@@ -143,9 +147,10 @@ async function recognizeDocument(file, signal) {
 
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("document_type", documentType);
   const response = await fetch("/upload/", { method: "POST", body: formData, signal });
   if (!response.ok) {
-    if (response.status < 500) {
+    if (response.status < 500 || response.status === 501) {
       const error = await response.json().catch(() => null);
       if (typeof error?.detail === "string") throw new Error(error.detail);
     }
@@ -170,7 +175,7 @@ async function recognizeDocument(file, signal) {
 async function processUploadQueue(items, signal) {
   for (const item of items) {
     try {
-      item.fields = await recognizeDocument(item.file, signal);
+      item.fields = await recognizeDocument(item, signal);
     } catch (error) {
       item.error = error.message || "Не удалось распознать документ.";
     }
@@ -184,8 +189,19 @@ prevBtn?.addEventListener("click", () => moveInQueue(-1));
 nextBtn?.addEventListener("click", () => moveInQueue(1));
 skipBtn?.addEventListener("click", () => moveInQueue(1));
 
-if (uploadBtn && fileInput) {
+if (uploadBtn && fileInput && uploadType) {
+  function updateUploadAvailability() {
+    const unavailable = uploadType.value === "tax_invoice";
+    uploadBtn.disabled = unavailable;
+    uploadTypeNotice.hidden = !unavailable;
+  }
+
+  uploadType.addEventListener("change", updateUploadAvailability);
+  updateUploadAvailability();
+
   uploadBtn.addEventListener("click", () => {
+    if (!uploadType.reportValidity() || uploadType.value === "tax_invoice") return;
+
     if (!fileInput.files.length) {
       alert("Для обработки необходимо загрузить изображение или PDF");
       return;
@@ -193,7 +209,9 @@ if (uploadBtn && fileInput) {
 
     queueController?.abort();
     queueController = new AbortController();
-    uploadQueue = Array.from(fileInput.files, (file) => ({ file }));
+    const documentType = uploadType.value;
+    const documentLabel = uploadType.selectedOptions[0].label;
+    uploadQueue = Array.from(fileInput.files, (file) => ({ file, documentType, documentLabel }));
     queueIndex = 0;
     showPreview(uploadQueue[0].file);
     renderQueueItem();

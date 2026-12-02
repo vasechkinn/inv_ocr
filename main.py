@@ -7,13 +7,14 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
-from db import engine, Base
+from db import engine
+from db.migrations import prepare_database
 from web_app.routers import upload, save, auth
 from ocr_services.warm_ocr import init_ocr
 from fastapi.responses import FileResponse
 
 
-Base.metadata.create_all(bind=engine)
+prepare_database(engine)
 
 
 @asynccontextmanager
@@ -37,6 +38,8 @@ def sanitize_value(value):
 class XSSProtectionMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
+        if request.url.path.startswith("/static/scripts/"):
+            response.headers["Cache-Control"] = "no-cache"
 
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
@@ -79,4 +82,6 @@ app.include_router(save.router)
 
 @app.get("/")
 async def index():
-    return FileResponse("web_app/static/index.html")
+    return FileResponse(
+        "web_app/static/index.html", headers={"Cache-Control": "no-cache"}
+    )

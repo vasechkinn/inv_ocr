@@ -6,6 +6,7 @@ from sqlalchemy.orm import (
     relationship,
 )
 from sqlalchemy import String, ForeignKey, func
+from schemas import DocumentType
 from .database import Base
 
 
@@ -34,6 +35,9 @@ class User(Base):
 class Invoice(Base):
     __tablename__ = "invoices"
     id: Mapped[int] = mapped_column(primary_key=True)
+    document_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default=DocumentType.INVOICE.value
+    )
     date: Mapped[Optional[datetime]] = mapped_column(nullable=True)
     summ: Mapped[Optional[float]] = mapped_column(nullable=True)
     nds_percent: Mapped[Optional[int]] = mapped_column(nullable=True)

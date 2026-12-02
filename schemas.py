@@ -1,4 +1,5 @@
 from datetime import datetime, date as dt
+from enum import Enum
 from pydantic import (
     BaseModel,
     Field,
@@ -12,6 +13,12 @@ from typing import Optional, List, ClassVar
 MAX_LEN_NAME = 256
 MAX_LEN_INN = 12
 MAX_LEN_ACCOUNT = 20
+
+
+class DocumentType(str, Enum):
+    INVOICE = "invoice"
+    TAX_INVOICE = "tax_invoice"
+    UPD = "upd"
 
 
 class PaymentDetails(BaseModel):
@@ -168,6 +175,7 @@ class SupplierResponse(BaseModel):
 
 
 class InvoiceCreate(BaseModel):
+    document_type: DocumentType = DocumentType.INVOICE
     date: Optional[dt] = None
     summ: Optional[float] = None
     nds_percent: Optional[int] = Field(None, ge=0, le=100)
@@ -192,6 +200,7 @@ class FullOcrResult(BaseModel):
 
 
 class UploadFileResponse(BaseModel):
+    document_type: DocumentType
     success: bool = True
     message: str = "Файл успешно обработан"
     payment_details: PaymentDetails
@@ -264,6 +273,7 @@ class Token(BaseModel):
 
 
 class InvoiceUpdate(BaseModel):
+    document_type: DocumentType = DocumentType.INVOICE
     date: Optional[dt] = None
     summa: Optional[str] = None
     nds_percent: Optional[int] = Field(None, ge=0, le=100)
