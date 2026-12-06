@@ -13,9 +13,7 @@ from ocr_services.utils import (
     del_temp_files,
 )
 from ocr_services.convert import convert_img, FileConversionError
-from regs import InvoiceDataExtractor
-from regs_fact import FactDataExtractor
-from regs_upd import UPDDataExtractor
+from extractors import InvoiceDataExtractor, FactDataExtractor, UPDDataExtractor
 from schemas import DocumentType, UploadFileResponse, PaymentDetails, FullOcrResult
 from ocr_services import warm_ocr
 
