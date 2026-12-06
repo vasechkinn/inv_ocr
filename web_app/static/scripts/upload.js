@@ -3,7 +3,6 @@ let queueController = null;
 const fileInput = document.getElementById("file_input");
 const uploadBtn = document.getElementById("button_upload");
 const uploadType = document.getElementById("upload_document_type");
-const uploadTypeNotice = document.getElementById("upload_type_notice");
 const fileNameSpan = document.getElementById("file_name");
 const previewImg = document.getElementById("preview_image");
 const pdfPreview = document.getElementById("pdf_preview");
@@ -150,7 +149,7 @@ async function recognizeDocument({ file, documentType }, signal) {
   formData.append("document_type", documentType);
   const response = await fetch("/upload/", { method: "POST", body: formData, signal });
   if (!response.ok) {
-    if (response.status < 500 || response.status === 501) {
+    if (response.status < 500) {
       const error = await response.json().catch(() => null);
       if (typeof error?.detail === "string") throw new Error(error.detail);
     }
@@ -190,17 +189,8 @@ nextBtn?.addEventListener("click", () => moveInQueue(1));
 skipBtn?.addEventListener("click", () => moveInQueue(1));
 
 if (uploadBtn && fileInput && uploadType) {
-  function updateUploadAvailability() {
-    const unavailable = uploadType.value === "tax_invoice";
-    uploadBtn.disabled = unavailable;
-    uploadTypeNotice.hidden = !unavailable;
-  }
-
-  uploadType.addEventListener("change", updateUploadAvailability);
-  updateUploadAvailability();
-
   uploadBtn.addEventListener("click", () => {
-    if (!uploadType.reportValidity() || uploadType.value === "tax_invoice") return;
+    if (!uploadType.reportValidity()) return;
 
     if (!fileInput.files.length) {
       alert("Для обработки необходимо загрузить изображение или PDF");

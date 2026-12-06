@@ -14,6 +14,7 @@ from ocr_services.utils import (
 )
 from ocr_services.convert import convert_img, FileConversionError
 from regs import InvoiceDataExtractor
+from regs_fact import FactDataExtractor
 from regs_upd import UPDDataExtractor
 from schemas import DocumentType, UploadFileResponse, PaymentDetails, FullOcrResult
 from ocr_services import warm_ocr
@@ -22,6 +23,7 @@ from ocr_services import warm_ocr
 router = APIRouter(prefix="/upload", tags=["OCR"])
 EXTRACTORS = {
     DocumentType.INVOICE: InvoiceDataExtractor(),
+    DocumentType.TAX_INVOICE: FactDataExtractor(),
     DocumentType.UPD: UPDDataExtractor(),
 }
 
@@ -34,12 +36,6 @@ async def upload_file(
     file: UploadFile = File(...),
     document_type: DocumentType = Form(...),
 ):
-    if document_type not in EXTRACTORS:
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail="Распознавание счетов-фактур пока недоступно",
-        )
-
     content = await file.read()
 
     if not content:
