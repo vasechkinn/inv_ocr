@@ -26,3 +26,7 @@ logs/
 models/
 
 run_conda.md
+
+/ocr_test.py
+/tests/
+.pytest_cache/
