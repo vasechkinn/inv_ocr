@@ -93,6 +93,7 @@ uvicorn main:app --reload
 *   `schemas.py` — Pydantic-модели для валидации данных.
 *   `security.py` — Логика аутентификации и JWT.
 *   `ocr_services/` — Сервисы для работы с OCR (PaddleOCR).
+*   `extractors/` — Извлечение реквизитов из текста: `invoice.py` (счёт), `upd.py` (УПД), `tax_invoice.py` (счёт-фактура).
 *   `web_app/` — Фронтенд (HTML/CSS/JS) и маршруты (Routers).
 
 ## ⚠️ Примечания
