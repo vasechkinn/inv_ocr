@@ -40,7 +40,7 @@
                 <div class="upload-area">
                     <div class="d-flex align-items-center gap-2">
                         <label for="upload_document_type">Тип документа</label>
-                        <select id="upload_document_type" class="form-select w-auto" aria-describedby="upload_type_notice" required>
+                        <select id="upload_document_type" class="form-select w-auto" required>
                             <option value="" selected disabled>Выберите тип</option>
                             <option value="invoice">Счёт</option>
                             <option value="tax_invoice">Счёт-фактура</option>
@@ -52,9 +52,6 @@
                     <span id="file_name" class="file-name-text">Файл не выбран</span>
                     <button class="btn btn-outline-secondary" type="button" id="button_upload">Начать обработку</button>
                 </div>
-                <p id="upload_type_notice" class="text-muted small mb-0" role="status" hidden>
-                    Распознавание счетов-фактур пока недоступно.
-                </p>
                 <img src="/static/img/rew.jpg">
             </div>
         </div>
@@ -331,7 +328,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="/static/scripts/app.js?v=2"></script>
     <script src="/static/scripts/auth.js?v=2"></script>
-    <script src="/static/scripts/upload.js?v=2"></script>
+    <script src="/static/scripts/upload.js?v=3"></script>
     <script src="/static/scripts/form.js?v=2"></script>
     <script src="/static/scripts/invoices.js?v=2"></script>
     <script src="/static/scripts/export.js?v=2"></script>
