@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     )
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_AUTH_PER_MIN: PositiveInt = 20
-    RATE_LIMIT_OCR_PER_MIN: PositiveInt = 15
+    RATE_LIMIT_OCR_PER_MIN: PositiveInt = 60
     LLM_API_BASE_URL: str | None = None
     LLM_API_KEY: str | None = Field(default=None, repr=False)
     LLM_MODEL: str = "gpt-4o-mini"

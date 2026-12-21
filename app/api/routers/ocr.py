@@ -1,10 +1,13 @@
 import asyncio
-from collections.abc import Iterator
+import json
+import logging
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 
 from app.api.deps import CurrentUser, Jobs, Pipeline, ocr_limit
 from app.api.schemas.ocr import ArchiveParseResponse, JobResponse, OcrResponse
@@ -105,6 +108,72 @@ async def parse_archive(
         )
         data = await asyncio.wrap_future(future)
     return ArchiveParseResponse.from_parse(upload.filename, data)
+
+
+def _ndjson(**event: object) -> bytes:
+    return (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+@router.post("/parse-archive/stream")
+async def parse_archive_stream(
+    request: Request,
+    user: CurrentUser,
+    pipeline: Pipeline,
+    jobs: Jobs,
+    file: Annotated[UploadFile, File()],
+    document_type: DocumentForm = "auto",
+    include_previews: Annotated[bool, Form()] = False,
+    _: None = Depends(ocr_limit),
+) -> StreamingResponse:
+    upload = await _read_file(file, document_type, get_settings().MAX_ARCHIVE_SIZE_MB)
+    with _ocr_errors():
+        unpacked = await asyncio.to_thread(pipeline.unpack_archive, upload.content)
+    archive_name, kind = upload.filename, upload.kind
+
+    async def events() -> AsyncIterator[bytes]:
+        yield _ndjson(
+            type="manifest",
+            archive_name=archive_name,
+            filenames=[entry.filename for entry in unpacked.entries],
+            skipped=[
+                {"filename": item.filename, "reason": item.reason}
+                for item in unpacked.skipped
+            ],
+        )
+        for index, entry in enumerate(unpacked.entries):
+            if index and await request.is_disconnected():
+                break
+            preview_url = result = error = None
+            try:
+                if include_previews:
+                    preview_url = await asyncio.wrap_future(
+                        jobs.preview(entry.content, entry.filename)
+                    )
+                future = jobs.parse(pipeline, entry.content, entry.filename, kind)
+                parsed = await asyncio.wrap_future(future)
+                result = OcrResponse.from_parse(parsed).model_dump(mode="json")
+            except (FileConversionError, OcrUnavailable) as exc:
+                error = str(exc)
+            except QueueFull:
+                error = "Очередь OCR заполнена"
+            except Exception:
+                logging.getLogger(__name__).exception("Ошибка OCR файла из архива")
+                error = "Ошибка OCR"
+            yield _ndjson(
+                type="item",
+                index=index,
+                filename=entry.filename,
+                success=result is not None,
+                result=result,
+                preview_url=preview_url,
+                error=error,
+            )
+
+    return StreamingResponse(
+        events(),
+        media_type="application/x-ndjson",
+        headers={"X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/jobs", status_code=202)

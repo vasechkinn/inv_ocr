@@ -17,7 +17,12 @@ from app.domain.models import DocumentType, OcrBox
 from app.infrastructure.db.database import SessionLocal
 from app.infrastructure.db.repositories import get_ocr_cache, set_ocr_cache
 
-from .archive import SkippedArchiveEntry, extract_zip_entries, make_preview_data_url
+from .archive import (
+    SkippedArchiveEntry,
+    UnpackedArchive,
+    extract_zip_entries,
+    make_preview_data_url,
+)
 from .convert import (
     FileConversionError,
     cleanup_temp_files,
@@ -109,6 +114,14 @@ class OcrPipeline:
                 logger.warning("Unable to write OCR cache")
         return ParsedDocument(result, digest, filename, cached)
 
+    def unpack_archive(self, content: bytes) -> UnpackedArchive:
+        return extract_zip_entries(
+            content,
+            max_files=self.settings.MAX_ARCHIVE_FILES,
+            max_file_bytes=self.settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024,
+            max_total_bytes=self.settings.MAX_ARCHIVE_UNCOMPRESSED_MB * 1024 * 1024,
+        )
+
     def parse_archive(
         self,
         content: bytes,
@@ -116,12 +129,7 @@ class OcrPipeline:
         *,
         include_previews: bool = False,
     ) -> ArchiveParseData:
-        archive = extract_zip_entries(
-            content,
-            max_files=self.settings.MAX_ARCHIVE_FILES,
-            max_file_bytes=self.settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024,
-            max_total_bytes=self.settings.MAX_ARCHIVE_UNCOMPRESSED_MB * 1024 * 1024,
-        )
+        archive = self.unpack_archive(content)
         items = []
         for entry in archive.entries:
             item = ArchiveItem(entry.filename)
@@ -233,6 +241,10 @@ class OcrJobManager:
             return result
 
         return self._schedule(run, job)
+
+    def preview(self, content: bytes, filename: str) -> Future[str | None]:
+        # PDFium должен работать в том же потоке, что и конвертация PDF.
+        return self._schedule(lambda: make_preview_data_url(content, filename))
 
     def parse_archive(
         self,

@@ -1,4 +1,5 @@
 import base64
+import json
 from hashlib import sha256
 from io import BytesIO
 from threading import current_thread
@@ -23,6 +24,7 @@ from app.infrastructure.ocr.pipeline import OcrJobManager, OcrPipeline
 from app.main import app
 
 URL = "/api/v1/ocr/parse-archive"
+STREAM_URL = f"{URL}/stream"
 type Headers = tuple[dict[str, str], dict[str, str]]
 
 
@@ -177,26 +179,34 @@ class Engine:
         return normalize_output([{"rec_texts": [text]}], page)
 
 
-def test_auth_and_rate_limit(client: TestClient, users: Headers) -> None:
+@pytest.mark.parametrize("url", [URL, STREAM_URL])
+def test_auth_and_rate_limit(client: TestClient, users: Headers, url: str) -> None:
     files = {"file": ("docs.zip", _zip({"one.png": PNG}))}
     get_settings().RATE_LIMIT_ENABLED = True
     get_settings().RATE_LIMIT_OCR_PER_MIN = 1
     app.dependency_overrides[get_ocr_pipeline] = lambda: OcrPipeline(Engine())
-    assert client.post(URL, files=files).status_code == 401
-    assert client.post(URL, headers=users[0], files=files).status_code == 200
-    limited = client.post(URL, headers=users[0], files=files)
+    assert client.post(url, files=files).status_code == 401
+    assert client.post(url, headers=users[0], files=files).status_code == 200
+    limited = client.post(url, headers=users[0], files=files)
     assert limited.status_code == 429 and "Retry-After" in limited.headers
 
 
-def test_upload_limits_and_validation(client: TestClient, users: Headers) -> None:
+@pytest.mark.parametrize("url", [URL, STREAM_URL])
+def test_upload_limits_and_validation(
+    client: TestClient, users: Headers, url: str
+) -> None:
     def post(data: bytes) -> int:
-        return client.post(
-            URL, headers=users[0], files={"file": ("upload.zip", data)}
-        ).status_code
+        response = client.post(
+            url, headers=users[0], files={"file": ("upload.zip", data)}
+        )
+        if response.status_code != 200:
+            assert response.json()["detail"]
+        return response.status_code
 
     settings = get_settings()
     settings.MAX_ARCHIVE_SIZE_MB = 1
     assert post(b"") == post(b"not zip") == 400
+    assert post(b"PK\x03\x04broken") == post(_zip({})) == 400
     assert post(bytes(1024 * 1024 + 1)) == 413
     assert post(bytes(1024 * 1024 + 65537)) == 413
     settings.MAX_ARCHIVE_UNCOMPRESSED_MB = 1
@@ -282,12 +292,24 @@ def test_per_file_errors_and_service_errors(client: TestClient, users: Headers) 
     pdf, image = response.json()["items"]
     assert "число страниц" in pdf["error"] and image["error"] == "Ошибка OCR"
     assert "sensitive" not in response.text
+    response = client.post(STREAM_URL, headers=users[0], files=files)
+    assert "sensitive" not in response.text
+    assert json.loads(response.text.splitlines()[-1])["error"] == "Ошибка OCR"
     app.dependency_overrides[get_ocr_pipeline] = lambda: OcrPipeline(MissingEngine())
     assert client.post(URL, headers=users[0], files=files).status_code == 503
+    response = client.post(STREAM_URL, headers=users[0], files=files)
+    assert (
+        json.loads(response.text.splitlines()[-1])["error"] == "Сервис OCR недоступен"
+    )
     jobs = OcrJobManager(max_pending=0)
     try:
         app.dependency_overrides[get_job_manager] = lambda: jobs
         assert client.post(URL, headers=users[0], files=files).status_code == 429
+        response = client.post(STREAM_URL, headers=users[0], files=files)
+        assert (
+            json.loads(response.text.splitlines()[-1])["error"]
+            == "Очередь OCR заполнена"
+        )
     finally:
         jobs.shutdown()
 
@@ -312,3 +334,56 @@ def test_cache_shared_with_single_upload_and_no_text(
     assert not blank["success"] and blank["error"] == "Текст не распознан"
     assert cached["result"]["cached"]
     assert cached["result"]["original_filename"] == "renamed.png"
+
+
+def test_stream_mixed_archive_previews_and_cache(
+    client: TestClient, users: Headers
+) -> None:
+    engine = Engine()
+    app.dependency_overrides[get_ocr_pipeline] = lambda: OcrPipeline(engine)
+    archive = _zip(
+        {"счёт.png": PNG, "bad.png": PNG[:10], "sub/b.pdf": PDF, "notes.txt": b"notes"}
+    )
+    files = {"file": ("docs.zip", archive)}
+    response = client.post(
+        STREAM_URL,
+        headers=users[0],
+        files=files,
+        data={"document_type": "auto", "include_previews": "true"},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/x-ndjson"
+    assert response.headers["x-accel-buffering"] == "no"
+    assert response.content.endswith(b"\n")
+    manifest, first, bad, last = map(json.loads, response.content.splitlines())
+    assert manifest["type"] == "manifest" and manifest["archive_name"] == "docs.zip"
+    assert manifest["filenames"] == ["счёт.png", "bad.png", "sub/b.pdf"]
+    (skipped,) = manifest["skipped"]
+    assert skipped["filename"] == "notes.txt" and skipped["reason"]
+    for index, item in enumerate([first, bad, last]):
+        assert item["type"] == "item" and item["index"] == index
+        assert item["filename"] == manifest["filenames"][index]
+    assert not bad["success"] and bad["error"] and bad["result"] is None
+    for item, body, kind in [(first, PNG, "invoice"), (last, PDF, "upd")]:
+        assert item["success"] and item["error"] is None
+        result = item["result"]
+        assert result["document_type"] == kind and result["auto_detected"]
+        assert not result["cached"] and result["file_hash"] == sha256(body).hexdigest()
+        prefix, encoded = item["preview_url"].split(",")
+        assert prefix == "data:image/jpeg;base64"
+        with Image.open(BytesIO(base64.b64decode(encoded, validate=True))) as image:
+            assert image.format == "JPEG"
+            image.load()
+    assert engine.pages == [0, 0, 1]
+    repeat = client.post(STREAM_URL, headers=users[0], files=files)
+    _, first, bad, last = map(json.loads, repeat.content.splitlines())
+    assert first["result"]["cached"] and last["result"]["cached"]
+    assert first["preview_url"] is last["preview_url"] is None
+    assert engine.pages == [0, 0, 1]
+
+
+def test_no_raw_ocr_controls(client: TestClient) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "toggleRawOcrBtn" not in response.text
+    assert "raw_ocr_box" not in response.text
