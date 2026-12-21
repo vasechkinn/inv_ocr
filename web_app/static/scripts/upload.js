@@ -19,16 +19,23 @@ const zoomOutBtn = document.getElementById("zoomOutBtn");
 const zoomResetBtn = document.getElementById("zoomResetBtn");
 const zoomInBtn = document.getElementById("zoomInBtn");
 const rotateBtn = document.getElementById("rotateBtn");
-const rawOcrText = document.getElementById("rawOcrText");
-const rawOcrBox = document.getElementById("raw_ocr_box");
-const toggleRawOcrBtn = document.getElementById("toggleRawOcrBtn");
 
 let previewZoom = 1;
 let previewRotation = 0;
 
+function updateZoomControls() {
+  if (zoomResetBtn) {
+    zoomResetBtn.textContent = `${Math.round(previewZoom * 100)}%`;
+  }
+  if (zoomOutBtn) zoomOutBtn.disabled = previewZoom <= 0.5;
+  if (zoomInBtn) zoomInBtn.disabled = previewZoom >= 3;
+}
+
 function applyPreviewTransform() {
-  if (!previewImg) return;
-  previewImg.style.transform = `scale(${previewZoom}) rotate(${previewRotation}deg)`;
+  if (previewImg) {
+    previewImg.style.transform = `scale(${previewZoom}) rotate(${previewRotation}deg)`;
+  }
+  updateZoomControls();
 }
 
 const ALLOWED_FORMATS = [
@@ -92,6 +99,7 @@ function showPreview(target) {
   }
   previewZoom = 1;
   previewRotation = 0;
+  updateZoomControls();
   if (pdfPreview) {
     pdfPreview.style.display = "none";
     pdfPreview.removeAttribute("src");
@@ -150,13 +158,18 @@ function renderQueueStatus() {
   const position = uploadQueue.length > 1
     ? `Документ ${queueIndex + 1} из ${uploadQueue.length}`
     : "";
-  const archiveStatus = uploadQueue.find((entry) => entry.archiveStatus)?.archiveStatus;
-  const waiting = item && !item.fields && !item.error && !archiveStatus
-    ? "Ожидает результата распознавания…"
-    : "";
+  const done = uploadQueue.filter((entry) => entry.status === "done").length;
+  const failed = uploadQueue.filter((entry) => entry.status === "error").length;
+  const progress = uploadQueue.length > 1 ? `Распознано ${done} из ${uploadQueue.length}` : "";
+  let waiting = "";
+  if (item?.status === "pending") waiting = "Ожидает результата распознавания…";
+  if (item?.status === "processing") {
+    waiting = isZipFile(item.file) ? "Распаковка архива…" : "Распознавание…";
+  }
   if (queueProgress) {
     queueProgress.textContent = [
-      item?.documentLabel, position, item?.displayName, item?.skippedNotice, archiveStatus, waiting,
+      item?.documentLabel, position, item?.displayName, item?.skippedNotice,
+      progress, failed ? `Ошибок: ${failed}` : "", waiting,
     ].filter(Boolean).join(" · ");
   }
 }
@@ -167,11 +180,6 @@ function renderQueueItem() {
   if (editorContainer) editorContainer.style.display = item ? "block" : "none";
   if (documentForm) documentForm.style.display = item?.fields ? "" : "none";
   if (item?.fields) fillForm(item.fields);
-  if (rawOcrText) rawOcrText.value = item?.rawText || "";
-  if (!item) {
-    if (rawOcrBox) rawOcrBox.hidden = true;
-    if (toggleRawOcrBtn) toggleRawOcrBtn.textContent = "Текст OCR";
-  }
 
   if (uploadError) {
     uploadError.textContent = item?.error || "";
@@ -201,7 +209,7 @@ function clearUploadQueue() {
   renderQueueItem();
 }
 
-async function requestOcr({ file, documentType }, signal, archive) {
+async function requestOcr({ file, documentType }, signal, url) {
   const validation = validateFile(file);
   if (!validation.valid) {
     throw new Error(`${validation.message}. ${validation.detail}`);
@@ -215,8 +223,8 @@ async function requestOcr({ file, documentType }, signal, archive) {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("document_type", documentType);
-  if (archive) formData.append("include_previews", "true");
-  const response = await fetch(archive ? "/api/v1/ocr/parse-archive" : "/upload/", {
+  if (isZipFile(file)) formData.append("include_previews", "true");
+  const response = await fetch(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
@@ -228,21 +236,17 @@ async function requestOcr({ file, documentType }, signal, archive) {
       updateAuthUI();
       throw new Error("Сессия истекла. Войдите снова.");
     }
-    if (response.status < 500 || response.status === 503) {
-      const error = await response.json().catch(() => null);
-      if (typeof error?.detail === "string") throw new Error(error.detail);
-    }
-    throw new Error("Не удалось распознать документ.");
+    const error = await response.json().catch(() => null);
+    throw new Error(formatAuthError(error, "Не удалось распознать документ."));
   }
 
-  return response.json();
+  return response;
 }
 
 function parseSingleDocument(data) {
   const { payment_details: details, full_text: result, document_type: detectedType } = data;
   return {
     detectedType,
-    rawText: result?.full_text || details?.raw_text_preview || "",
     fields: {
       date: details.date,
       summa: details.total_sum,
@@ -264,38 +268,54 @@ const DOC_TYPE_LABELS = {
   upd: "УПД",
 };
 
-async function processUploadQueue(items, signal) {
-  // Запросы отправляем только по исходным файлам; ZIP разворачивается на месте.
-  for (const item of [...items]) {
-    const archive = isZipFile(item.file);
-    if (archive) {
-      item.archiveStatus = `Распаковка и распознавание архива ${item.file.name}…`;
-      renderQueueStatus();
-    }
+function pickNextPendingItem() {
+  for (let offset = 0; offset < uploadQueue.length; offset++) {
+    const item = uploadQueue[(queueIndex + offset) % uploadQueue.length];
+    if (item.status === "pending" && !item.fromArchive) return item;
+  }
+  return null;
+}
+
+function setDocumentResult(item, fields, detectedType) {
+  item.status = "done";
+  item.fields = fields;
+  if (item.documentType === "auto" && detectedType) {
+    item.documentType = detectedType;
+    item.documentLabel = DOC_TYPE_LABELS[detectedType] || item.documentLabel;
+  }
+}
+
+function refreshQueueItem(item) {
+  if (uploadQueue[queueIndex] !== item) {
+    renderQueueStatus();
+    return;
+  }
+  if (item.fromArchive) showPreview(item);
+  renderQueueItem();
+}
+
+async function processUploadQueue(signal) {
+  while (!signal.aborted) {
+    const item = pickNextPendingItem();
+    if (!item) return;
+    item.status = "processing";
+    renderQueueStatus();
     try {
-      const data = await requestOcr(item, signal, archive);
-      if (signal.aborted) return;
-      if (archive) {
-        expandArchive(item, data);
+      if (isZipFile(item.file)) {
+        await streamArchive(item, signal);
         continue;
       }
+      const response = await requestOcr(item, signal, "/upload/");
+      const data = await response.json();
+      if (signal.aborted) return;
       const parsed = parseSingleDocument(data);
-      if (item.documentType === "auto" && parsed.detectedType) {
-        item.documentType = parsed.detectedType;
-        if (DOC_TYPE_LABELS[parsed.detectedType]) {
-          item.documentLabel = DOC_TYPE_LABELS[parsed.detectedType];
-        }
-      }
-      item.fields = parsed.fields;
-      item.rawText = parsed.rawText;
+      setDocumentResult(item, parsed.fields, parsed.detectedType);
     } catch (error) {
-      item.archiveStatus = "";
+      if (signal.aborted) return;
+      item.status = "error";
       item.error = error.message || "Не удалось распознать документ.";
     }
-    if (signal.aborted) return;
-
-    if (uploadQueue[queueIndex] === item) renderQueueItem();
-    else if (archive) renderQueueStatus();
+    refreshQueueItem(item);
   }
 }
 
@@ -340,11 +360,13 @@ if (uploadBtn && fileInput && uploadType) {
     queueController = new AbortController();
     const documentType = uploadType.value;
     const documentLabel = uploadType.selectedOptions[0].label;
-    uploadQueue = Array.from(fileInput.files, (file) => ({ file, documentType, documentLabel }));
+    uploadQueue = Array.from(fileInput.files, (file) => ({
+      file, documentType, documentLabel, displayName: file.name, status: "pending",
+    }));
     queueIndex = 0;
     showPreview(uploadQueue[0].file);
     renderQueueItem();
     editorContainer?.scrollIntoView({ behavior: "smooth" });
-    void processUploadQueue(uploadQueue, queueController.signal);
+    void processUploadQueue(queueController.signal);
   });
 }

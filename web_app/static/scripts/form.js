@@ -308,24 +308,3 @@ document.getElementById("recalcNdsBtn")?.addEventListener("click", () => {
   const nds = rate === 0 ? 0 : Math.round(((summa * rate) / (100 + rate)) * 100) / 100;
   ndsSumField.value = nds.toFixed(2);
 });
-
-document.getElementById("toggleRawOcrBtn")?.addEventListener("click", (e) => {
-  const box = document.getElementById("raw_ocr_box");
-  if (!box) return;
-  box.hidden = !box.hidden;
-  e.currentTarget.textContent = box.hidden ? "Текст OCR" : "Скрыть текст OCR";
-});
-
-document.getElementById("copyRawBtn")?.addEventListener("click", async () => {
-  const rawEl = document.getElementById("rawOcrText");
-  if (!rawEl || !rawEl.value) {
-    alert("Распознанный текст отсутствует");
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(rawEl.value);
-    alert("Текст OCR скопирован в буфер обмена");
-  } catch (err) {
-    alert("Не удалось скопировать текст");
-  }
-});
