@@ -63,10 +63,17 @@ function getRegisterEmail() {
   return local && domain ? `${local}@${domain}` : "";
 }
 
+function formatAuthError(err, fallback) {
+  if (Array.isArray(err?.detail)) {
+    return err.detail.map((item) => item.msg || String(item)).join("; ") || fallback;
+  }
+  return err?.detail || fallback;
+}
+
 function openAuthModal() {
   const modalEl = document.getElementById("authModal");
   if (modalEl) {
-    const modal = new bootstrap.Modal(modalEl);
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
   }
 }
@@ -119,8 +126,8 @@ if (loginForm) {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.detail || "Ошибка входа");
+        const err = await res.json().catch(() => null);
+        throw new Error(formatAuthError(err, "Ошибка входа"));
       }
 
       const data = await res.json();
@@ -219,8 +226,8 @@ if (registerForm) {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.detail || "Ошибка регистрации");
+        const err = await res.json().catch(() => null);
+        throw new Error(formatAuthError(err, "Ошибка регистрации"));
       }
 
       const loginRes = await fetch(`${API_AUTH}/token`, {

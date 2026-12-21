@@ -14,7 +14,11 @@ function mapInvoiceToReqs(inv) {
 }
 
 function reqsToRows(data) {
-  const cell = (v) => (v === null || v === undefined ? "" : v);
+  const cell = (v) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(v)) return "'" + v;
+    return v;
+  };
   return [
     ["Поле", "Значение"],
     ["Дата", cell(data.date)],

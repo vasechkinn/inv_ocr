@@ -81,18 +81,21 @@ function renderInvoicesList(data, documentType) {
         <div>
           ${documentType ? "" : `<small class="d-block text-muted">${escapeHtml(savedTypeLabels.get(inv.document_type))}</small>`}
           <strong>Дата:</strong> ${escapeHtml(inv.date) || "—"} &nbsp;
-          <strong>Сумма:</strong> ${inv.summ ? escapeHtml(inv.summ) + " ₽" : "—"} &nbsp;
-          <strong>НДС:</strong> ${escapeHtml(inv.nds_percent) || "—"}%
+          <strong>Сумма:</strong> ${inv.summ !== null && inv.summ !== undefined ? escapeHtml(inv.summ) + " ₽" : "—"} &nbsp;
+          <strong>НДС:</strong> ${inv.nds_percent !== null && inv.nds_percent !== undefined ? escapeHtml(inv.nds_percent) : "—"}%
         </div>
         <div class="d-flex align-items-center gap-2">
           <small class="text-muted">#${escapeHtml(inv.id)}</small>
-          <div class="dropdown">
+            <div class="dropdown-menu-wrap dropdown">
             <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
               Копировать
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><a class="dropdown-item" href="#" data-copy-inv="${escapeHtml(inv.id)}">Копировать текст</a></li>
               <li><a class="dropdown-item" href="#" data-excel-inv="${escapeHtml(inv.id)}">Скачать Excel</a></li>
+              <li><a class="dropdown-item" href="#" data-1c-inv="${escapeHtml(inv.id)}">Скачать для 1С (.txt)</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger" href="#" data-delete-inv="${escapeHtml(inv.id)}">Удалить</a></li>
             </ul>
           </div>
         </div>
@@ -120,13 +123,22 @@ function renderPagination(data) {
   }
 
   let html = '<nav><ul class="pagination mb-0">';
-  html += `<li class="page-item ${data.page === 1 ? "disabled" : ""}"><a class="page-link" href="#" onclick="loadMyDocs(${data.page - 1}); return false;">Назад</a></li>`;
+  html += `<li class="page-item ${data.page === 1 ? "disabled" : ""}"><a class="page-link" href="#" data-page="${data.page - 1}">Назад</a></li>`;
   html += `<li class="page-item active"><span class="page-link">${data.page} / ${totalPages}</span></li>`;
-  html += `<li class="page-item ${!data.has_more ? "disabled" : ""}"><a class="page-link" href="#" onclick="loadMyDocs(${data.page + 1}); return false;">Вперёд</a></li>`;
+  html += `<li class="page-item ${!data.has_more ? "disabled" : ""}"><a class="page-link" href="#" data-page="${data.page + 1}">Вперёд</a></li>`;
   html += "</ul></nav>";
 
   paginationEl.innerHTML = html;
 }
+
+document.getElementById("invoices_pagination")?.addEventListener("click", (e) => {
+  const link = e.target.closest("a[data-page]");
+  if (!link) return;
+  e.preventDefault();
+  if (link.closest(".page-item.disabled")) return;
+  const page = parseInt(link.getAttribute("data-page"), 10);
+  if (Number.isFinite(page) && page >= 1) loadMyDocs(page);
+});
 
 if (btnMyDocsEl) {
   btnMyDocsEl.addEventListener("click", () => loadMyDocs(1));
@@ -134,7 +146,11 @@ if (btnMyDocsEl) {
 savedDocumentType.addEventListener("change", () => loadMyDocs(1));
 
 function invoicesToRows(invoices) {
-  const cell = (v) => (v === null || v === undefined ? "" : v);
+  const cell = (v) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(v)) return "'" + v;
+    return v;
+  };
   const rows = [
     [
       "ID",
@@ -227,3 +243,83 @@ document
       btn.innerHTML = btnText;
     }
   });
+
+async function downloadAuthorizedFile(url, filename) {
+  const token = getAuthToken();
+  if (!token) {
+    alert("Необходимо авторизоваться");
+    return;
+  }
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearAuthToken();
+      updateAuthUI();
+      throw new Error("Сессия истекла. Войдите снова.");
+    }
+    const err = await res.json().catch(() => null);
+    throw new Error(typeof err?.detail === "string" ? err.detail : "Ошибка скачивания файла");
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
+document.getElementById("exportAllCsvBtn")?.addEventListener("click", async () => {
+  const documentType = savedDocumentType.value;
+  const params = documentType ? `?document_type=${encodeURIComponent(documentType)}` : "";
+  try {
+    await downloadAuthorizedFile(`/api/v1/documents/export/csv${params}`, `${documentType || "documents"}.csv`);
+  } catch (err) {
+    alert("Ошибка экспорта CSV: " + err.message);
+  }
+});
+
+document.getElementById("invoices_list")?.addEventListener("click", async (e) => {
+  const oneCEl = e.target.closest("[data-1c-inv]");
+  if (oneCEl) {
+    e.preventDefault();
+    const id = parseInt(oneCEl.getAttribute("data-1c-inv"), 10);
+    if (!Number.isFinite(id)) return;
+    try {
+      await downloadAuthorizedFile(`/api/v1/documents/${id}/export/1c`, `payment-${id}.txt`);
+    } catch (err) {
+      alert("Ошибка экспорта 1С: " + err.message);
+    }
+    return;
+  }
+  const delEl = e.target.closest("[data-delete-inv]");
+  if (delEl) {
+    e.preventDefault();
+    const id = parseInt(delEl.getAttribute("data-delete-inv"), 10);
+    if (!Number.isFinite(id) || !confirm(`Удалить документ #${id}?`)) return;
+    const token = getAuthToken();
+    if (!token) {
+      alert("Необходимо авторизоваться");
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/documents/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          clearAuthToken();
+          updateAuthUI();
+          throw new Error("Сессия истекла. Войдите снова.");
+        }
+        throw new Error("Не удалось удалить документ");
+      }
+      await loadMyDocs(myDocsPage);
+    } catch (err) {
+      alert("Ошибка удаления: " + err.message);
+    }
+  }
+});

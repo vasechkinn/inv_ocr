@@ -208,7 +208,7 @@ function validateAmountInput() {
 
 if (summaField) {
   summaField.addEventListener("keydown", function (e) {
-    if (e.key === "-" || e.key === "Minus" || e.key === "е" || e.key === "–") {
+    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "–") {
       e.preventDefault();
       alert("Отрицательная сумма не допускается");
     }
@@ -255,9 +255,9 @@ document
     };
 
     const text = `Дата: ${formData.date || "—"}
-Сумма: ${formData.summa || "—"} руб.
-НДС (%): ${formData.nds_percent || "—"}
-Сумма НДС: ${formData.nds_sum || "—"} руб.
+Сумма: ${formData.summa !== "" ? formData.summa : "—"} руб.
+НДС (%): ${formData.nds_percent !== "" ? formData.nds_percent : "—"}
+Сумма НДС: ${formData.nds_sum !== "" ? formData.nds_sum : "—"} руб.
 
 Поставщик:
   - Название: ${formData.provider_name || "—"}
@@ -296,3 +296,36 @@ if (clearBtn) {
     clearUploadQueue();
   });
 }
+
+document.getElementById("recalcNdsBtn")?.addEventListener("click", () => {
+  if (!summaField || !ndsPercentField || !ndsSumField) return;
+  const summa = Number(summaField.value.replace(/\s/g, "").replace(",", "."));
+  const rate = Number(ndsPercentField.value.replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(summa) || summa < 0 || !Number.isFinite(rate) || rate < 0 || ndsPercentField.value === "") {
+    alert("Укажите корректную сумму и ставку НДС (%)");
+    return;
+  }
+  const nds = rate === 0 ? 0 : Math.round(((summa * rate) / (100 + rate)) * 100) / 100;
+  ndsSumField.value = nds.toFixed(2);
+});
+
+document.getElementById("toggleRawOcrBtn")?.addEventListener("click", (e) => {
+  const box = document.getElementById("raw_ocr_box");
+  if (!box) return;
+  box.hidden = !box.hidden;
+  e.currentTarget.textContent = box.hidden ? "Текст OCR" : "Скрыть текст OCR";
+});
+
+document.getElementById("copyRawBtn")?.addEventListener("click", async () => {
+  const rawEl = document.getElementById("rawOcrText");
+  if (!rawEl || !rawEl.value) {
+    alert("Распознанный текст отсутствует");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(rawEl.value);
+    alert("Текст OCR скопирован в буфер обмена");
+  } catch (err) {
+    alert("Не удалось скопировать текст");
+  }
+});
