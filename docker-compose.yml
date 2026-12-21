@@ -1,0 +1,61 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        DEVICE: ${OCR_DEVICE:-cpu}
+        INSTALL_OCR: ${INSTALL_OCR:-false}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PADDLEX_HOME: /home/appuser/paddlex_models
+    ports:
+      - "8000:8000"
+    volumes:
+      - sqlite_data:/data
+      - paddlex_models:/home/appuser/paddlex_models
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      mysql:
+        condition: service_healthy
+        required: false
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: [db]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-inv_ocr}
+      POSTGRES_USER: ${DB_USER:-inv_ocr}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mysql:
+    image: mysql:8.4
+    profiles: [mysql]
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-inv_ocr}
+      MYSQL_USER: ${DB_USER:-inv_ocr}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  sqlite_data:
+  postgres_data:
+  mysql_data:
+  paddlex_models:

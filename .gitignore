@@ -23,10 +23,11 @@ __pycache__/
 *.log
 logs/
 .ruff_cache/
-models/
 
 run_conda.md
 
 /ocr_test.py
-/tests/
 .pytest_cache/
+
+paddlex_models/
+.mypy_cache/
