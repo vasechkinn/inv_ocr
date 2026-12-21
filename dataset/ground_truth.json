@@ -1,0 +1,398 @@
+[
+  {
+    "path": "dataset/fact/129697-zhxoqsgaei3n1wv5842u.jpg",
+    "document_type": "tax_invoice",
+    "ocr_text": "СЧЕТ-ФАКТУРА N 5 от \"14\" января 2019\nПродавец ООО «Торговая фирма \"Гермес\"»\nАдрес 125008, г. Москва, ул. Михалковская, д. 20\nИНН/КПП продавца 7708123446/770801001\nГрузоотправитель и его адрес он же\nГрузополучатель и его адрес АО «Альфа», 104055, г. Москва, ул. Лесная, д. 69\nПокупатель АО «Альфа»\nИНН/КПП покупателя 7708123456/770801001\nВалюта: наименование, код российский рубль, 643\nНегазированная вода 600 000,00 Без акциза 20% 120 000,00 720 000,00\nГазированная вода 150 000,00 Без акциза 20% 30 000,00 180 000,00\nВсего к оплате 750 000,00 X 150 000,00 900 000,00",
+    "expected": {
+      "document_number": "5",
+      "date": "2019-01-14",
+      "summa": "900000.00",
+      "nds_percent": 20,
+      "nds_sum": "150000.00",
+      "provider_inn": "7708123446",
+      "provider_kpp": "770801001",
+      "provider_account": null,
+      "provider_name": "ООО «Торговая фирма \"Гермес\"»",
+      "buyer_inn": "7708123456",
+      "buyer_name": "АО «Альфа»"
+    }
+  },
+  {
+    "path": "dataset/fact/blank-sf-03.png",
+    "document_type": "tax_invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "101",
+      "date": "2017-10-02",
+      "summa": "28700.00",
+      "nds_percent": 18,
+      "nds_sum": "4377.97",
+      "provider_inn": "7700000001",
+      "provider_kpp": "770001001",
+      "provider_account": null,
+      "provider_name": "Общество с ограниченной ответственностью \"Продавец\" (ООО \"Продавец\")",
+      "buyer_inn": "7700000002",
+      "buyer_name": "Общество с ограниченной ответственностью \"Покупатель\" (ООО \"Покупатель\")"
+    }
+  },
+  {
+    "path": "dataset/fact/image2-_41_.webp",
+    "document_type": "tax_invoice",
+    "ocr_text": "СЧЕТ-ФАКТУРА N 3-1105-1 от \"11\" июля 2021 г.\nПродавец ООО «ДЕЛО»\nИНН/КПП продавца 1111823059/111502001\nК платежно-расчетному документу N 351-21 от 01.07.2021\nДокумент об отгрузке N п/п N 00045 от 11.07.2021\nПокупатель ООО «АЛЬФА-ЛИДЕР»\nИНН/КПП покупателя 7708822270/773202002\nВалюта: наименование, код Российский рубль, 643\nПлата приемо-передающая тип 4, 420 000,00 без акциза 20,00 84 000,00 504 000,00\nВсего к оплате (9) 420 000,00 X 84 000,00 504 000,00",
+    "expected": {
+      "document_number": "3-1105-1",
+      "date": "2021-07-11",
+      "summa": "504000.00",
+      "nds_percent": 20,
+      "nds_sum": "84000.00",
+      "provider_inn": "1111823059",
+      "provider_kpp": "111502001",
+      "provider_account": null,
+      "provider_name": "ООО «ДЕЛО»",
+      "buyer_inn": "7708822270",
+      "buyer_name": "ООО «АЛЬФА-ЛИДЕР»"
+    }
+  },
+  {
+    "path": "dataset/inv/1.jpg",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "82",
+      "date": "2016-07-01",
+      "summa": "2500000.00",
+      "nds_percent": null,
+      "nds_sum": "381355.93",
+      "provider_inn": "7722737733",
+      "provider_kpp": "773303001",
+      "provider_account": "40703810900000002353",
+      "provider_name": "ООО\"ВАСИЛЕК\"",
+      "buyer_inn": "7714037338",
+      "buyer_name": "ООО ЛАГУНА"
+    }
+  },
+  {
+    "path": "dataset/inv/2.png",
+    "document_type": "invoice",
+    "ocr_text": "МОСКОВСКИЙ ИНДУСТРИАЛЬНЫЙ БАНК БИК 044525600\nИНН 773576240338 КПП Сч. № 40702810400260004426\nСчет № 453/34К от 30.09.2020 г.\nПоставщик: ИП Иванов Анатолий Иванович, ИНН: 773576240338, адрес: 125009, г Москва\nКлиент: ООО \"РАССВЕТ-19\", ИНН: 7704466898, КПП: 770401001\nОснование: Договор №453 от 30.08.2020 года\nГрузовые перевозки по акту 34К от 25.09.2020\nИтого: 120 000,00\nВсего наименований 1 на сумму 120 000,00 руб.\nНДС не облагается в связи с применением УСН на основании статьи 346.11 НК РФ",
+    "expected": {
+      "document_number": "453/34К",
+      "date": "2020-09-30",
+      "summa": "120000.00",
+      "nds_percent": 0,
+      "nds_sum": "0.00",
+      "provider_inn": "773576240338",
+      "provider_kpp": null,
+      "provider_account": "40702810400260004426",
+      "provider_name": "ИП Иванов Анатолий Иванович",
+      "buyer_inn": "7704466898",
+      "buyer_name": "ООО \"РАССВЕТ-19\""
+    }
+  },
+  {
+    "path": "dataset/inv/3.jpg",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "6149",
+      "date": "2016-11-07",
+      "summa": "7670.00",
+      "nds_percent": null,
+      "nds_sum": "1170.00",
+      "provider_inn": "9705052396",
+      "provider_kpp": "770501001",
+      "provider_account": "40702810300000044617",
+      "provider_name": "ООО \"Рога и копыта\"",
+      "buyer_inn": "4321000708",
+      "buyer_name": "ООО \"АСРЗ ИМЕНИ КИРОВА\""
+    }
+  },
+  {
+    "path": "dataset/inv/4.webp",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "PROF-1",
+      "date": "2022-01-01",
+      "summa": "100000.00",
+      "nds_percent": 0,
+      "nds_sum": "0.00",
+      "provider_inn": "630000001111",
+      "provider_kpp": null,
+      "provider_account": "40000000000000000001",
+      "provider_name": "Индивидуальный предприниматель Столыпин Пётр Аркадьевич",
+      "buyer_inn": "630000001111",
+      "buyer_name": "ООО \"Компания\""
+    }
+  },
+  {
+    "path": "dataset/inv/5.png",
+    "document_type": "invoice",
+    "ocr_text": "ФИЛИАЛ \"КОРПОРАТИВНЫЙ\" ПАО \"СОВКОМБАНК\" БИК 044525360\nБанк получателя Сч. № 30101810445250000360\nИНН 7743771327 КПП 773301001 Сч. № 40702810700060100982\nООО \"Клик.ру\"\nПолучатель\nСчет № 785906/1 от 09 июня 2023 г.\nПоставщик: ООО \"Клик.ру\", ИНН 7743771327, КПП 773301001, 125364, Москва г, Свободы ул, дом № 50\nПокупатель: ИП Штарев Алексей Викторович, ИНН 773102850327, 121609, Москва г.\nТовары (работы, услуги) Стоимость без НДС Сумма НДС (20%) Стоимость всего с НДС\nКомплекс услуг Сервиса PromoPult усл. 1416.67 283.33 1700\nИтого: 1416.67\nНДС: 283.33\nВсего к оплате: 1700",
+    "expected": {
+      "document_number": "785906/1",
+      "date": "2023-06-09",
+      "summa": "1700.00",
+      "nds_percent": 20,
+      "nds_sum": "283.33",
+      "provider_inn": "7743771327",
+      "provider_kpp": "773301001",
+      "provider_account": "40702810700060100982",
+      "provider_name": "ООО \"Клик.ру\"",
+      "buyer_inn": "773102850327",
+      "buyer_name": "ИП Штарев Алексей Викторович"
+    }
+  },
+  {
+    "path": "dataset/inv/7.png",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "456",
+      "date": "2022-08-16",
+      "summa": "99000.00",
+      "nds_percent": null,
+      "nds_sum": "16500.00",
+      "provider_inn": "5406990037",
+      "provider_kpp": "540601001",
+      "provider_account": null,
+      "provider_name": "ООО \"ОДЕЖДА И ОБУВЬ\"",
+      "buyer_inn": "7705565242",
+      "buyer_name": "ООО \"ФРИЗ\""
+    }
+  },
+  {
+    "path": "dataset/inv/9.png",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "3",
+      "date": "2024-07-18",
+      "summa": "150000.00",
+      "nds_percent": 0,
+      "nds_sum": "0.00",
+      "provider_inn": "7228511510",
+      "provider_kpp": "771601001",
+      "provider_account": "40802810038085408540",
+      "provider_name": "ООО \"РОМАШКА\"",
+      "buyer_inn": "772459298300",
+      "buyer_name": "ИП Иванов Иван Андреевич"
+    }
+  },
+  {
+    "path": "dataset/inv/10.png",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "52",
+      "date": "2018-04-08",
+      "summa": "26939.00",
+      "nds_percent": 0,
+      "nds_sum": "0.00",
+      "provider_inn": "463203336473",
+      "provider_kpp": null,
+      "provider_account": "40702835656265515454",
+      "provider_name": "ИП Кудрявцев Андрей Витальевич",
+      "buyer_inn": null,
+      "buyer_name": null
+    }
+  },
+  {
+    "path": "dataset/inv/90.png",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "8",
+      "date": "2022-12-13",
+      "summa": "376200.00",
+      "nds_percent": 20,
+      "nds_sum": "62700.00",
+      "provider_inn": "9999115007",
+      "provider_kpp": "774501001",
+      "provider_account": "40702810383110013654",
+      "provider_name": "АО \"Торговый дом Комплексный\"",
+      "buyer_inn": "7728240240",
+      "buyer_name": "ООО \"Бытовая техника\""
+    }
+  },
+  {
+    "path": "dataset/inv/schet-na-oplatu-ot-uchrezhdeniya.jpg",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "0000051",
+      "date": "2023-02-14",
+      "summa": "12000.00",
+      "nds_percent": null,
+      "nds_sum": null,
+      "provider_inn": "7727098760",
+      "provider_kpp": "772701001",
+      "provider_account": "03214643000000017300",
+      "provider_name": "Федеральное государственное бюджетное образовательное учреждение \"Центр развития\"",
+      "buyer_inn": "7703684928",
+      "buyer_name": "ООО \"Бета\""
+    }
+  },
+  {
+    "path": "dataset/inv/schet_na_oplatu.gif",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "151",
+      "date": "2021-04-14",
+      "summa": "22950.00",
+      "nds_percent": 0,
+      "nds_sum": "0.00",
+      "provider_inn": "7702000000",
+      "provider_kpp": "770201001",
+      "provider_account": "40702890123456789012",
+      "provider_name": "ООО «Бетельгейзе Альфа Центавра-3»",
+      "buyer_inn": null,
+      "buyer_name": "ООО «Бетельгейзе Альфа Центавра-3»"
+    }
+  },
+  {
+    "path": "dataset/inv/пдф_пример.pdf",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": null,
+      "date": null,
+      "summa": null,
+      "nds_percent": null,
+      "nds_sum": null,
+      "provider_inn": "7727406020",
+      "provider_kpp": "770801001",
+      "provider_account": "03100643000000018500",
+      "provider_name": "«Казначейство России (ФНС России)»",
+      "buyer_inn": null,
+      "buyer_name": null
+    }
+  },
+  {
+    "path": "dataset/inv/пример1.jpg",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "ТК000000001",
+      "date": "2007-05-06",
+      "summa": "36488.00",
+      "nds_percent": null,
+      "nds_sum": "5565.96",
+      "provider_inn": "0122909098",
+      "provider_kpp": null,
+      "provider_account": null,
+      "provider_name": "ТОО ЭКИП",
+      "buyer_inn": "7705260699",
+      "buyer_name": "ЗАО \"Торговый дом Комплексный\""
+    }
+  },
+  {
+    "path": "dataset/inv/пример2.jpg",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "1",
+      "date": "2020-09-06",
+      "summa": "47000.00",
+      "nds_percent": null,
+      "nds_sum": "7833.33",
+      "provider_inn": "7799434926",
+      "provider_kpp": "779901001",
+      "provider_account": "40702810399994349242",
+      "provider_name": "ООО \"Торговый дом \"Комплексный\"",
+      "buyer_inn": "779979103920",
+      "buyer_name": null
+    }
+  },
+  {
+    "path": "dataset/inv/пример3.jpg",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "1",
+      "date": "2024-07-02",
+      "summa": "105000.00",
+      "nds_percent": 0,
+      "nds_sum": "0.00",
+      "provider_inn": "1234567890",
+      "provider_kpp": "121001001",
+      "provider_account": "40802810200000000000",
+      "provider_name": "Общество с ограниченной ответственностью \"Ppt.ru\"",
+      "buyer_inn": "0987654321",
+      "buyer_name": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"Покупатель\""
+    }
+  },
+  {
+    "path": "dataset/inv/фу.png",
+    "document_type": "invoice",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "8",
+      "date": "2022-12-13",
+      "summa": "376200.00",
+      "nds_percent": 20,
+      "nds_sum": "62700.00",
+      "provider_inn": "9999115007",
+      "provider_kpp": "774501001",
+      "provider_account": "40702810383110013654",
+      "provider_name": "АО \"Торговый дом Комплексный\"",
+      "buyer_inn": "7728240240",
+      "buyer_name": "ООО \"Бытовая техника\""
+    }
+  },
+  {
+    "path": "dataset/upd/fbf14141cb829941d77e.jpg",
+    "document_type": "upd",
+    "ocr_text": null,
+    "expected": {
+      "document_number": "111",
+      "date": "2025-11-24",
+      "summa": "315000.00",
+      "nds_percent": 5,
+      "nds_sum": "15000.00",
+      "provider_inn": "234100357714",
+      "provider_kpp": null,
+      "provider_account": null,
+      "provider_name": "ИП Семенов А.И",
+      "buyer_inn": "71423457789",
+      "buyer_name": "ООО «Партнер»"
+    }
+  },
+  {
+    "path": "dataset/upd/upd1.png",
+    "document_type": "upd",
+    "ocr_text": "Универсальный передаточный документ\nСчет-фактура N 613 от 15 декабря 2017 (1)\nСтатус: 1\nПродавец ООО \"Омега\" (2)\nАдрес 127433, г. Москва, Славянский бульвар, д. 11\nИНН/КПП продавца 7756456123/775567123 (2б)\nК платежно-расчетному документу N 1021 от 12.12.2017\nПокупатель ООО \"Жизнь удалась\" (6)\nИНН/КПП покупателя 7787908856/778745601 (6б)\nВалюта: наименование, код российский рубль, 643\nРегламент CANON imageRUNNER 2204 5 3,540.00 17,700.00 без акциза 18% 3,186.00 20,886.00\nРегламент МФУ Canon IR 1435i 2 3,820.00 7,640.00 без акциза 18% 1,375.20 9,015.20\nРегламент Epson WorkForce WF-7610 1 4,850.00 4,850.00 без акциза 18% 873.00 5,723.00\nВсего к оплате 30,190.00 X 5,434.20 35,624.20",
+    "expected": {
+      "document_number": "613",
+      "date": "2017-12-15",
+      "summa": "35624.20",
+      "nds_percent": 18,
+      "nds_sum": "5434.20",
+      "provider_inn": "7756456123",
+      "provider_kpp": "775567123",
+      "provider_account": null,
+      "provider_name": "ООО \"Омега\"",
+      "buyer_inn": "7787908856",
+      "buyer_name": "ООО \"Жизнь удалась\""
+    }
+  },
+  {
+    "path": "dataset/upd/upd2.png",
+    "document_type": "upd",
+    "ocr_text": "Универсальный передаточный документ\nСчет-фактура № 1250 от 14 декабря 2016 г. (1)\nСтатус: 1\nПродавец: ООО \"Варьете\" (2)\nАдрес: 236000, Калининградская обл, Калининград г, Ломоносова ул, дом № 1\nИНН/КПП продавца: 390000000000/391000000 (2б)\nГрузоотправитель и его адрес: он же\nПокупатель: ООО \"Пикабу\" (6)\nИНН/КПП покупателя: 7700000000/390000000 (6б)\nВалюта: наименование, код Российский рубль, 643\nГолубцы 881 бан 21,000 45,00 945,00 без акциза 10% 94,50 1 039,50\nВсего к оплате 945,00 X 94,50 1 039,50",
+    "expected": {
+      "document_number": "1250",
+      "date": "2016-12-14",
+      "summa": "1039.50",
+      "nds_percent": 10,
+      "nds_sum": "94.50",
+      "provider_inn": "390000000000",
+      "provider_kpp": "391000000",
+      "provider_account": null,
+      "provider_name": "ООО \"Варьете\"",
+      "buyer_inn": "7700000000",
+      "buyer_name": "ООО \"Пикабу\""
+    }
+  }
+]
